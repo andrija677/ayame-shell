@@ -24,6 +24,19 @@ application launcher, dashboard, notifications, Quick Settings, capture tools,
 wallpaper-generated colors, and an optional AI companion. Hardware-dependent
 controls appear only when the system supports them.
 
+## Uninstall
+
+To remove an installation made with the default settings, run this in a terminal:
+
+```bash
+~/.local/share/ayame-shell/uninstall.sh
+```
+
+The uninstaller asks for confirmation and keeps existing pre-install backups.
+If you installed with desktop replacement and want to restore the previous
+desktop configuration, use the separate rollback script printed by the installer;
+see [testing and rollback](docs/TESTING.md).
+
 > [!IMPORTANT]
 > Ayame is beta software. EndeavourOS and Arch Linux are the supported
 > installation targets. Debian-family detection and dependency auditing are
