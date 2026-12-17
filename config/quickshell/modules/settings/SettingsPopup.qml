@@ -19,10 +19,10 @@ FloatingWindow {
     property string updateStatus: "Install the newest version from GitHub :3"
     property string activeCategory: "appearance"
     readonly property var categoryModel: [
-        { label: "Appearance", value: "appearance" },
-        { label: "Interface", value: "interface" },
-        { label: "Services", value: "services" },
-        { label: "System", value: "system" }
+        { label: "Appearance", value: "appearance", icon: "◐", description: "Colors, wallpaper and the feel of Ayame" },
+        { label: "Interface", value: "interface", icon: "▦", description: "Make the desktop work your way" },
+        { label: "Services", value: "services", icon: "◇", description: "Choose the features you want to use" },
+        { label: "System", value: "system", icon: "⚙", description: "Controls, diagnostics and updates" }
     ]
 
     Component.onCompleted: quickshellDetector.running = true
@@ -82,40 +82,10 @@ FloatingWindow {
     }
 
     function openCategory(category) {
+        if (activeCategory === category)
+            return;
         activeCategory = category;
-        const target = category === "appearance" ? appearanceHeading
-            : category === "interface" ? interfaceHeading
-            : category === "services" ? servicesHeading : systemControlsHeading;
-        categoryScroll.stop();
-        categoryScroll.from = settingsFlickable.contentY;
-        categoryScroll.to = Math.max(0, Math.min(
-            settingsFlickable.contentHeight - settingsFlickable.height,
-            target.y - Theme.space8
-        ));
-        categoryScroll.start();
-    }
-
-    function updateCategoryFromScroll() {
-        const probe = settingsFlickable.contentY + 88;
-        if (settingsFlickable.contentY >= settingsFlickable.contentHeight
-                - settingsFlickable.height - 1 && settingsFlickable.contentY > 0)
-            activeCategory = "system";
-        else if (probe >= systemControlsHeading.y)
-            activeCategory = "system";
-        else if (probe >= servicesHeading.y)
-            activeCategory = "services";
-        else if (probe >= interfaceHeading.y)
-            activeCategory = "interface";
-        else
-            activeCategory = "appearance";
-    }
-
-    NumberAnimation {
-        id: categoryScroll
-        target: settingsFlickable
-        property: "contentY"
-        duration: Theme.motionNormal
-        easing.type: Theme.easeEnter
+        settingsFlickable.contentY = 0;
     }
 
     title: "Ayame Settings"
@@ -170,7 +140,15 @@ FloatingWindow {
                     color: root.activeCategory === modelData.value
                         ? Theme.primaryContainer : "transparent"
                     StyledText {
+                        id: categoryIcon
                         anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: Theme.space12 }
+                        text: parent.modelData.icon
+                        color: root.activeCategory === parent.modelData.value
+                            ? Theme.foregroundPrimaryContainer : Theme.foregroundSurfaceVariant
+                        font.pixelSize: 17
+                    }
+                    StyledText {
+                        anchors { left: categoryIcon.right; verticalCenter: parent.verticalCenter; leftMargin: Theme.space12 }
                         text: parent.modelData.label
                         color: root.activeCategory === parent.modelData.value
                             ? Theme.foregroundPrimaryContainer : Theme.foregroundSurfaceVariant
@@ -196,12 +174,20 @@ FloatingWindow {
         RowLayout {
             id: windowHeader
             anchors { top: parent.top; left: parent.left; right: parent.right; margins: Theme.space24 }
-            height: 40
-            StyledText {
-                text: root.categoryModel.find(category => category.value === root.activeCategory)?.label ?? "Settings"
-                font.pixelSize: Theme.fontTitle
-                font.weight: Theme.fontWeightTitle
+            height: 56
+            ColumnLayout {
                 Layout.fillWidth: true
+                spacing: Theme.space4
+                StyledText {
+                    text: root.categoryModel.find(category => category.value === root.activeCategory)?.label ?? "Settings"
+                    font.pixelSize: 22
+                    font.weight: Theme.fontWeightTitle
+                }
+                StyledText {
+                    text: root.categoryModel.find(category => category.value === root.activeCategory)?.description ?? ""
+                    color: Theme.foregroundSurfaceVariant
+                    font.pixelSize: Theme.fontSmall
+                }
             }
             Rectangle {
                 implicitWidth: 40; implicitHeight: 40
@@ -227,19 +213,24 @@ FloatingWindow {
             flickableDirection: Flickable.VerticalFlick
             interactive: contentHeight > height
             clip: true
-            onContentYChanged: root.updateCategoryFromScroll()
 
             ColumnLayout {
                 id: settingsContent
-                width: settingsFlickable.width
-                    - (settingsFlickable.interactive ? Theme.space8 : 0)
+                width: Math.min(820, settingsFlickable.width
+                    - (settingsFlickable.interactive ? Theme.space8 : 0))
+                x: Math.max(0, (settingsFlickable.width - width) / 2)
+                spacing: Theme.space16
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: root.activeCategory === "appearance"
                 spacing: Theme.space12
 
             StyledText {
                 id: appearanceHeading
                 text: "Appearance"
                 color: Theme.primary
-                font.pixelSize: 10
+                font.pixelSize: 12
                 font.weight: Theme.fontWeightTitle
             }
 
@@ -267,7 +258,7 @@ FloatingWindow {
                                 text: parent.modelData.label
                                 color: ShellConfig.colorScheme === parent.modelData.value
                                     ? Theme.foregroundPrimary : Theme.foregroundSurfaceVariant
-                                font.pixelSize: 9
+                                font.pixelSize: 11
                                 font.weight: Theme.fontWeightTitle
                             }
                             MouseArea {
@@ -291,6 +282,7 @@ FloatingWindow {
                 Layout.fillWidth: true
                 spacing: Theme.space8
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Wallpaper tint"
                     subtitle: checked ? "Color-rich surfaces" : "Neutral surfaces"
@@ -298,6 +290,7 @@ FloatingWindow {
                     onActivated: ShellConfig.wallpaperTintEnabled = !checked
                 }
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Background blur"
                     subtitle: checked ? "Translucent glass" : "Solid surfaces"
@@ -336,7 +329,7 @@ FloatingWindow {
                             text: "Customize"
                             color: wallpaperPointer.containsMouse
                                 ? Theme.foregroundPrimary : Theme.foregroundPrimaryContainer
-                            font.pixelSize: 9
+                            font.pixelSize: 11
                             font.weight: Theme.fontWeightTitle
                         }
                         MouseArea {
@@ -354,6 +347,7 @@ FloatingWindow {
                 Layout.fillWidth: true
                 spacing: Theme.space8
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Animations"
                     subtitle: checked ? "Expressive motion" : "Reduced motion"
@@ -361,6 +355,7 @@ FloatingWindow {
                     onActivated: ShellConfig.animationsEnabled = !checked
                 }
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Compact layout"
                     subtitle: checked ? "Tighter spacing" : "Comfortable spacing"
@@ -369,11 +364,18 @@ FloatingWindow {
                 }
             }
 
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: root.activeCategory === "interface"
+                spacing: Theme.space12
+
             StyledText {
                 id: interfaceHeading
                 text: "UI Interface"
                 color: Theme.primary
-                font.pixelSize: 10
+                font.pixelSize: 12
                 font.weight: Theme.fontWeightTitle
             }
 
@@ -411,7 +413,7 @@ FloatingWindow {
                                 text: parent.modelData.label
                                 color: ShellConfig.barStyle === parent.modelData.value
                                     ? Theme.foregroundPrimary : Theme.foregroundSurfaceVariant
-                                font.pixelSize: 9
+                                font.pixelSize: 11
                                 font.weight: Theme.fontWeightTitle
                             }
                             MouseArea {
@@ -428,6 +430,7 @@ FloatingWindow {
                 Layout.fillWidth: true
                 spacing: Theme.space8
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Top bar"
                     subtitle: checked ? "Visible" : "Hidden"
@@ -435,6 +438,7 @@ FloatingWindow {
                     onActivated: ShellConfig.barEnabled = !checked
                 }
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Workspaces"
                     subtitle: checked ? "Visible in bar" : "Hidden from bar"
@@ -468,7 +472,7 @@ FloatingWindow {
                                 text: parent.modelData.label
                                 color: ShellConfig.clockFormat === parent.modelData.value
                                     ? Theme.foregroundPrimary : Theme.foregroundSurfaceVariant
-                                font.pixelSize: 9
+                                font.pixelSize: 11
                                 font.weight: Theme.fontWeightTitle
                             }
                             MouseArea {
@@ -485,6 +489,7 @@ FloatingWindow {
                 Layout.fillWidth: true
                 spacing: Theme.space8
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Dock"
                     subtitle: checked ? "Visible" : "Hidden"
@@ -492,6 +497,7 @@ FloatingWindow {
                     onActivated: ShellConfig.dockEnabled = !checked
                 }
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Window title"
                     subtitle: checked ? "Visible in bar" : "Hidden from bar"
@@ -504,6 +510,7 @@ FloatingWindow {
                 Layout.fillWidth: true
                 spacing: Theme.space8
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Clock"
                     subtitle: checked ? "Visible in bar" : "Hidden from bar"
@@ -512,6 +519,7 @@ FloatingWindow {
                     onActivated: ShellConfig.clockEnabled = !checked
                 }
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Dashboard"
                     subtitle: checked ? "Clock opens dashboard" : "Dashboard hidden"
@@ -525,6 +533,7 @@ FloatingWindow {
                 Layout.fillWidth: true
                 spacing: Theme.space8
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Weather"
                     subtitle: checked ? "Visible in bar" : "Hidden from bar"
@@ -533,6 +542,7 @@ FloatingWindow {
                     onActivated: ShellConfig.weatherEnabled = !checked
                 }
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Audio"
                     subtitle: checked ? "Volume control shown" : "Hidden from bar"
@@ -546,6 +556,7 @@ FloatingWindow {
                 Layout.fillWidth: true
                 spacing: Theme.space8
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Network"
                     subtitle: checked ? "Connection shown" : "Hidden from bar"
@@ -554,6 +565,7 @@ FloatingWindow {
                     onActivated: ShellConfig.networkEnabled = !checked
                 }
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Battery"
                     subtitle: checked ? "Shown when available" : "Hidden from bar"
@@ -567,6 +579,7 @@ FloatingWindow {
                 Layout.fillWidth: true
                 spacing: Theme.space8
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "System tray"
                     subtitle: checked ? "App indicators shown" : "Hidden from bar"
@@ -575,6 +588,7 @@ FloatingWindow {
                     onActivated: ShellConfig.trayEnabled = !checked
                 }
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Quick settings"
                     subtitle: checked ? "Control button shown" : "Hidden from bar"
@@ -601,11 +615,18 @@ FloatingWindow {
                 onActivated: ShellConfig.showPassiveTrayItems = !checked
             }
 
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: root.activeCategory === "services"
+                spacing: Theme.space12
+
             StyledText {
                 id: servicesHeading
                 text: "Services"
                 color: Theme.primary
-                font.pixelSize: 10
+                font.pixelSize: 12
                 font.weight: Theme.fontWeightTitle
             }
 
@@ -648,7 +669,7 @@ FloatingWindow {
                             color: aiSetupPointer.containsMouse
                                 ? Theme.foregroundPrimary
                                 : Theme.foregroundPrimaryContainer
-                            font.pixelSize: 9
+                            font.pixelSize: 11
                             font.weight: Theme.fontWeightTitle
                         }
                         MouseArea {
@@ -667,6 +688,7 @@ FloatingWindow {
                 spacing: Theme.space8
 
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     visible: root.otherQuickshellDetected
                     title: "Ayame notifications"
@@ -676,6 +698,7 @@ FloatingWindow {
                 }
 
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     title: "Do Not Disturb"
                     subtitle: checked ? "History only" : "Popups allowed"
@@ -690,7 +713,7 @@ FloatingWindow {
                 visible: !ShellConfig.notificationServerEnabled
                 text: "Enable only when Ayame replaces your current notification service."
                 color: Theme.warning
-                font.pixelSize: 10
+                font.pixelSize: 12
                 wrapMode: Text.WordWrap
             }
 
@@ -709,7 +732,7 @@ FloatingWindow {
                 Layout.fillWidth: true
                 text: "Password-manager clipboard entries are always excluded."
                 color: Theme.foregroundSurfaceVariant
-                font.pixelSize: 10
+                font.pixelSize: 12
                 wrapMode: Text.WordWrap
             }
 
@@ -765,7 +788,7 @@ FloatingWindow {
                             color: weatherPointer.containsMouse
                                 ? Theme.foregroundPrimary
                                 : Theme.foregroundPrimaryContainer
-                            font.pixelSize: 9
+                            font.pixelSize: 11
                             font.weight: Theme.fontWeightTitle
                         }
                         MouseArea {
@@ -785,11 +808,18 @@ FloatingWindow {
                 text: ""
             }
 
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: root.activeCategory === "system"
+                spacing: Theme.space12
+
             StyledText {
                 id: systemControlsHeading
                 text: "System"
                 color: Theme.primary
-                font.pixelSize: 10
+                font.pixelSize: 12
                 font.weight: Theme.fontWeightTitle
             }
 
@@ -797,6 +827,7 @@ FloatingWindow {
                 Layout.fillWidth: true
                 spacing: Theme.space8
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     visible: SystemControlService.nightLightAvailable
                     title: "Night Light"
@@ -808,6 +839,7 @@ FloatingWindow {
                     }
                 }
                 QuickToggleTile {
+                    highlightChecked: false
                     Layout.fillWidth: true
                     visible: SystemControlService.idleAvailable
                     title: "Screen timeout"
@@ -844,7 +876,7 @@ FloatingWindow {
                                 Layout.fillWidth: true; implicitHeight: 26; radius: Theme.radiusPill
                                 color: ShellConfig.nightLightTemperature === modelData.value
                                     ? Theme.primary : Theme.outlineVariant
-                                StyledText { anchors.centerIn: parent; text: parent.modelData.label; font.pixelSize: 9; font.weight: Theme.fontWeightTitle }
+                                StyledText { anchors.centerIn: parent; text: parent.modelData.label; font.pixelSize: 11; font.weight: Theme.fontWeightTitle }
                                 MouseArea {
                                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                     onClicked: {
@@ -882,7 +914,7 @@ FloatingWindow {
                                 Layout.fillWidth: true; implicitHeight: 26; radius: Theme.radiusPill
                                 color: ShellConfig.idleTimeoutSeconds === modelData.value
                                     ? Theme.primary : Theme.outlineVariant
-                                StyledText { anchors.centerIn: parent; text: parent.modelData.label; font.pixelSize: 9; font.weight: Theme.fontWeightTitle }
+                                StyledText { anchors.centerIn: parent; text: parent.modelData.label; font.pixelSize: 11; font.weight: Theme.fontWeightTitle }
                                 MouseArea {
                                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor
                                     onClicked: {
@@ -895,6 +927,7 @@ FloatingWindow {
                         }
                     }
                     QuickToggleTile {
+                    highlightChecked: false
                         Layout.fillWidth: true
                         implicitHeight: 48
                         title: "Lock before turning the display off"
@@ -912,7 +945,7 @@ FloatingWindow {
             StyledText {
                 text: "Diagnostics"
                 color: Theme.primary
-                font.pixelSize: 10
+                font.pixelSize: 12
                 font.weight: Theme.fontWeightTitle
             }
 
@@ -943,7 +976,7 @@ FloatingWindow {
                             text: "Run check"
                             color: diagnosticsPointer.containsMouse
                                 ? Theme.foregroundPrimary : Theme.foregroundPrimaryContainer
-                            font.pixelSize: 9
+                            font.pixelSize: 11
                             font.weight: Theme.fontWeightTitle
                         }
                         MouseArea {
@@ -960,7 +993,7 @@ FloatingWindow {
             StyledText {
                 text: "Updates"
                 color: Theme.primary
-                font.pixelSize: 10
+                font.pixelSize: 12
                 font.weight: Theme.fontWeightTitle
             }
 
@@ -1003,7 +1036,7 @@ FloatingWindow {
                             color: updatePointer.containsMouse && !root.updateBusy
                                 ? Theme.foregroundPrimary
                                 : Theme.foregroundPrimaryContainer
-                            font.pixelSize: 9
+                            font.pixelSize: 11
                             font.weight: Theme.fontWeightTitle
                         }
 
@@ -1019,6 +1052,7 @@ FloatingWindow {
                     }
                 }
                 }
+            }
             }
         }
 

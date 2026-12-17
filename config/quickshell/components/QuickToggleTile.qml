@@ -9,10 +9,11 @@ Surface {
     required property string subtitle
     property bool checked: false
     property bool interactive: true
+    property bool highlightChecked: true
     signal activated()
 
     implicitHeight: 64
-    color: checked ? Theme.primaryContainer : Theme.surfaceContainer
+    color: checked && highlightChecked ? Theme.primaryContainer : Theme.surfaceContainer
     scale: pointer.pressed ? 0.98 : 1
 
     Behavior on scale {
@@ -33,7 +34,7 @@ Surface {
             StyledText {
                 Layout.fillWidth: true
                 text: root.title
-                color: root.checked
+                color: root.checked && root.highlightChecked
                     ? Theme.foregroundPrimaryContainer
                     : Theme.foregroundSurface
                 font.weight: Theme.fontWeightLabel
@@ -42,7 +43,7 @@ Surface {
             StyledText {
                 Layout.fillWidth: true
                 text: root.subtitle
-                color: root.checked
+                color: root.checked && root.highlightChecked
                     ? Theme.foregroundPrimaryContainer
                     : Theme.foregroundSurfaceVariant
                 opacity: 0.82
