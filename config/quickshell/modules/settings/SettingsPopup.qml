@@ -2,13 +2,12 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
-import Quickshell.Wayland
 import "../../components"
 import "../../services"
 import "../../settings"
 import "../../theme"
 
-PanelWindow {
+FloatingWindow {
     id: root
 
     signal dismissed()
@@ -25,8 +24,6 @@ PanelWindow {
         { label: "Services", value: "services" },
         { label: "System", value: "system" }
     ]
-
-    MotionProgress { id: motion; open: root.panelOpen }
 
     Component.onCompleted: quickshellDetector.running = true
 
@@ -69,16 +66,12 @@ PanelWindow {
     }
 
     function openPanel() {
-        closeTimer.stop();
-        panelOpen = false;
+        panelOpen = true;
         visible = true;
-        openTimer.restart();
     }
 
     function closePanel() {
-        openTimer.stop();
-        panelOpen = false;
-        closeTimer.restart();
+        visible = false;
     }
 
     function updateAyame() {
@@ -104,7 +97,10 @@ PanelWindow {
 
     function updateCategoryFromScroll() {
         const probe = settingsFlickable.contentY + 88;
-        if (probe >= systemControlsHeading.y)
+        if (settingsFlickable.contentY >= settingsFlickable.contentHeight
+                - settingsFlickable.height - 1 && settingsFlickable.contentY > 0)
+            activeCategory = "system";
+        else if (probe >= systemControlsHeading.y)
             activeCategory = "system";
         else if (probe >= servicesHeading.y)
             activeCategory = "services";
@@ -122,14 +118,11 @@ PanelWindow {
         easing.type: Theme.easeEnter
     }
 
-    screen: hostWindow.screen
-    anchors { top: true; bottom: true; left: true; right: true }
-    exclusiveZone: 0
-    color: "transparent"
-    WlrLayershell.namespace: "ayame-shell-settings"
-    WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.keyboardFocus: visible
-        ? WlrLayershell.OnDemand : WlrLayershell.None
+    title: "Ayame Settings"
+    implicitWidth: Math.min(1000, hostWindow.screen.width - 48)
+    implicitHeight: Math.min(720, hostWindow.screen.height - 48)
+    minimumSize: Qt.size(560, 400)
+    color: Theme.surface
     visible: false
 
     Shortcut {
@@ -139,57 +132,95 @@ PanelWindow {
     }
 
     onVisibleChanged: {
-        if (!visible) {
-            closeTimer.stop();
+        if (!visible && panelOpen) {
             panelOpen = false;
-        }
-    }
-
-    Timer {
-        id: openTimer
-        interval: Theme.motionMapGrace
-        onTriggered: root.panelOpen = true
-    }
-
-    Timer {
-        id: closeTimer
-        interval: Theme.motionNormal + Theme.motionUnmapGrace
-        onTriggered: {
-            root.visible = false;
             root.dismissed();
         }
     }
 
-    MouseArea { anchors.fill: parent; onClicked: root.closePanel() }
+    Rectangle {
+        id: navigation
+        anchors { top: parent.top; bottom: parent.bottom; left: parent.left }
+        width: Math.max(150, Math.min(210, root.width * 0.24))
+        color: Theme.surfaceContainer
+
+        ColumnLayout {
+            anchors { fill: parent; margins: Theme.space16 }
+            spacing: Theme.space8
+
+            StyledText {
+                text: "AYAME"
+                color: Theme.primary
+                font.pixelSize: Theme.fontTitle
+                font.weight: Theme.fontWeightTitle
+            }
+            StyledText {
+                text: "Settings"
+                color: Theme.foregroundSurfaceVariant
+                font.pixelSize: 11
+                Layout.bottomMargin: Theme.space16
+            }
+            Repeater {
+                model: root.categoryModel
+                Rectangle {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    implicitHeight: 48
+                    radius: Theme.radiusMedium
+                    color: root.activeCategory === modelData.value
+                        ? Theme.primaryContainer : "transparent"
+                    StyledText {
+                        anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: Theme.space12 }
+                        text: parent.modelData.label
+                        color: root.activeCategory === parent.modelData.value
+                            ? Theme.foregroundPrimaryContainer : Theme.foregroundSurfaceVariant
+                        font.weight: Theme.fontWeightTitle
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.openCategory(parent.modelData.value)
+                    }
+                }
+            }
+            Item { Layout.fillHeight: true }
+        }
+    }
 
     Surface {
         id: settingsSurface
-        anchors {
-            top: parent.top
-            right: parent.right
-            topMargin: -Theme.space4
-                + (Theme.space8 + Theme.space4) * motion.value
-            rightMargin: Theme.outerMargin
-        }
-        width: Math.min(460, root.width - Theme.space16)
-        height: Math.min(settingsContent.implicitHeight + Theme.space24,
-            root.height - Theme.space24)
-        opacity: motion.value
-        radius: Theme.radiusLarge
+        anchors { left: navigation.right; right: parent.right; top: parent.top; bottom: parent.bottom }
+        radius: 0
         color: Theme.surface
 
-        MouseArea { anchors.fill: parent }
-
-        transform: Scale {
-            origin.x: settingsSurface.width
-            origin.y: 0
-            xScale: 0.94 + 0.06 * motion.value
-            yScale: 0.88 + 0.12 * motion.value
+        RowLayout {
+            id: windowHeader
+            anchors { top: parent.top; left: parent.left; right: parent.right; margins: Theme.space24 }
+            height: 40
+            StyledText {
+                text: root.categoryModel.find(category => category.value === root.activeCategory)?.label ?? "Settings"
+                font.pixelSize: Theme.fontTitle
+                font.weight: Theme.fontWeightTitle
+                Layout.fillWidth: true
+            }
+            Rectangle {
+                implicitWidth: 40; implicitHeight: 40
+                radius: Theme.radiusMedium
+                color: closePointer.containsMouse ? Theme.primaryContainer : Theme.surfaceContainer
+                StyledText { anchors.centerIn: parent; text: "×"; font.pixelSize: 20 }
+                MouseArea {
+                    id: closePointer
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.closePanel()
+                }
+            }
         }
 
         Flickable {
             id: settingsFlickable
-            anchors { fill: parent; margins: Theme.space12 }
+            anchors { top: windowHeader.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.space24; topMargin: Theme.space8 }
             contentWidth: width
             contentHeight: settingsContent.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
@@ -203,59 +234,6 @@ PanelWindow {
                 width: settingsFlickable.width
                     - (settingsFlickable.interactive ? Theme.space8 : 0)
                 spacing: Theme.space12
-
-            RowLayout {
-                Layout.fillWidth: true
-                StyledText {
-                    text: "Ayame Settings"
-                    font.pixelSize: Theme.fontTitle
-                    font.weight: Theme.fontWeightTitle
-                    Layout.fillWidth: true
-                }
-                StyledText {
-                    text: "Close"
-                    color: closePointer.containsMouse ? Theme.primary : Theme.outline
-                    font.pixelSize: 9
-                    font.weight: Theme.fontWeightTitle
-                    MouseArea {
-                        id: closePointer
-                        anchors { fill: parent; margins: -Theme.space8 }
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.closePanel()
-                    }
-                }
-            }
-
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: Theme.space6
-                Repeater {
-                    model: root.categoryModel
-                    Rectangle {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        implicitHeight: 30
-                        radius: Theme.radiusPill
-                        color: root.activeCategory === modelData.value
-                            ? Theme.primaryContainer : Theme.surfaceContainer
-                        StyledText {
-                            anchors.centerIn: parent
-                            text: parent.modelData.label
-                            color: root.activeCategory === parent.modelData.value
-                                ? Theme.foregroundPrimaryContainer
-                                : Theme.foregroundSurfaceVariant
-                            font.pixelSize: 9
-                            font.weight: Theme.fontWeightTitle
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.openCategory(parent.modelData.value)
-                        }
-                    }
-                }
-            }
 
             StyledText {
                 id: appearanceHeading
@@ -1069,80 +1047,6 @@ PanelWindow {
             }
         }
 
-        Rectangle {
-            anchors {
-                top: settingsFlickable.top
-                left: settingsFlickable.left
-                right: settingsFlickable.right
-            }
-            height: 74
-            radius: Theme.radiusMedium
-            color: Theme.blend(Theme.baseSurface, Theme.primary,
-                Theme.surfaceTintAmount)
-            border.width: 1
-            border.color: Theme.outlineVariant
-            opacity: settingsFlickable.interactive
-                ? Math.min(1, settingsFlickable.contentY / 32) : 0
-            visible: opacity > 0
-            z: 3
-
-            ColumnLayout {
-                anchors { fill: parent; margins: Theme.space4 }
-                spacing: Theme.space4
-                RowLayout {
-                    Layout.fillWidth: true
-                    StyledText {
-                        text: "Ayame Settings"
-                        font.pixelSize: Theme.fontTitle
-                        font.weight: Theme.fontWeightTitle
-                        Layout.fillWidth: true
-                    }
-                    StyledText {
-                        text: "Close"
-                        color: stickyClosePointer.containsMouse
-                            ? Theme.primary : Theme.outline
-                        font.pixelSize: 9
-                        font.weight: Theme.fontWeightTitle
-                        MouseArea {
-                            id: stickyClosePointer
-                            anchors { fill: parent; margins: -Theme.space8 }
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.closePanel()
-                        }
-                    }
-                }
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: Theme.space4
-                    Repeater {
-                        model: root.categoryModel
-                        Rectangle {
-                            required property var modelData
-                            Layout.fillWidth: true
-                            implicitHeight: 26
-                            radius: Theme.radiusPill
-                            color: root.activeCategory === modelData.value
-                                ? Theme.primaryContainer : Theme.surfaceContainer
-                            StyledText {
-                                anchors.centerIn: parent
-                                text: parent.modelData.label
-                                color: root.activeCategory === parent.modelData.value
-                                    ? Theme.foregroundPrimaryContainer
-                                    : Theme.foregroundSurfaceVariant
-                                font.pixelSize: 8
-                                font.weight: Theme.fontWeightTitle
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.openCategory(parent.modelData.value)
-                            }
-                        }
-                    }
-                }
-            }
-        }
     }
 
     WallpaperPickerPopup { id: wallpaperPicker; hostWindow: root.hostWindow }

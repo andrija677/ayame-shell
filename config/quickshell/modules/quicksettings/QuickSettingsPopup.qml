@@ -133,7 +133,7 @@ PanelWindow {
         openTimer.stop();
         closeTimer.stop();
         panelOpen = false;
-        visible = true;
+        visible = false;
         settingsPanel.openPanel();
     }
 
