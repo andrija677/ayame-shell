@@ -360,9 +360,10 @@ PopupWindow {
         id: scanner
         command: [
             "sh", "-c",
-            "find \"$HOME/Pictures\" \"$HOME/Downloads\" -maxdepth 3 -type f "
+            "find \"$1\" \"$HOME/Pictures\" \"$HOME/Downloads\" -maxdepth 3 -type f "
                 + "\\( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' \\) "
-                + "-print 2>/dev/null | sort"
+                + "-print 2>/dev/null | sort -u",
+            "ayame-wallpaper-scan", Quickshell.shellDir + "/../../assets/wallpapers"
         ]
         stdout: StdioCollector {
             onStreamFinished: {

@@ -175,6 +175,12 @@ QtObject {
         printErrors: false
 
         onLoaded: root.ready = true
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound)
+                root.ready = true;
+            else
+                console.error("Could not load Ayame settings:", FileViewError.toString(error));
+        }
 
         onAdapterUpdated: root.save()
 
